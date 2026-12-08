@@ -204,6 +204,34 @@ async function interchangeableBlock(browser) {
 }
 
 /**
+ * Feedback after a check reports the longest correct run, not positions: in a
+ * rotation only the misplaced line is wrong, but the check still fails.
+ * @param {import('playwright').Browser} browser Browser instance.
+ * @returns {Promise<void>}
+ */
+async function rotationFeedback(browser) {
+  const folder = 'PythonParsonsRotation';
+  writeFixture(folder, 'Parsons mit Rotation', [
+    { code: 'a = 1' },
+    { code: 'b = 2' },
+    { code: 'c = 3' },
+    { code: 'print(a, b, c)' },
+  ]);
+  const { page, frame } = await openPlayer(browser, folder);
+
+  await arrange(frame, ['line_3', 'line_0', 'line_1', 'line_2']);
+  const feedback = await checkAnswer(page, frame);
+  const correct = await frame.locator('.codequestion-parsons-item--correct').count();
+  const incorrect = await frame.locator('.codequestion-parsons-item--incorrect').count();
+
+  expect(correct === 3 && incorrect === 1,
+    `Expected three lines in the longest correct run, got ${correct} correct and ${incorrect} wrong`);
+  expect(/nicht bestanden|you failed/i.test(feedback), `A rotation must still fail the check, got "${feedback}"`);
+
+  await retry(page, frame);
+}
+
+/**
  * The editor assistant finds interchangeable lines, applies block labels, and
  * the saved content accepts the swapped order in the player.
  * @param {import('playwright').Browser} browser Browser instance.
@@ -278,7 +306,7 @@ async function editorBlocks(browser) {
 (async () => {
   const browser = await chromium.launch({ headless, executablePath });
   try {
-    for (const [name, run] of Object.entries({ identicalLines, interchangeableBlock, editorBlocks })) {
+    for (const [name, run] of Object.entries({ identicalLines, interchangeableBlock, rotationFeedback, editorBlocks })) {
       await run(browser);
       console.log(`ok: ${name}`);
     }
