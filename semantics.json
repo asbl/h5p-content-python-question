@@ -1262,6 +1262,13 @@
                                     "label": "Note (not shown to learners)",
                                     "description": "Optional note for teachers. It is not displayed in the task.",
                                     "optional": true
+                                },
+                                {
+                                    "name": "orderGroup",
+                                    "type": "text",
+                                    "label": "Interchangeable block",
+                                    "description": "Lines with the same label may appear in any order; the block itself keeps its position. The task assistant fills the label in for interchangeable lines. Leave empty for lines whose order counts.",
+                                    "optional": true
                                 }
                             ]
                         }

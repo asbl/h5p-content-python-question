@@ -7,7 +7,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
-    "test:browser": "npm run test:browser:ui && npm run test:browser:mouse-tutorial && npm run test:browser:tutorial-canvas && npm run test:browser:autocomplete && npm run test:browser:ruff-diagnostics && npm run test:browser:pyrefly-diagnostics && npm run test:browser:pyrefly-multifile && npm run test:browser:function-tests && npm run test:browser:multiple-choice && npm run test:browser:answer-forms && npm run test:browser:tkinter",
+    "test:browser": "npm run test:browser:ui && npm run test:browser:mouse-tutorial && npm run test:browser:tutorial-canvas && npm run test:browser:autocomplete && npm run test:browser:ruff-diagnostics && npm run test:browser:pyrefly-diagnostics && npm run test:browser:pyrefly-multifile && npm run test:browser:function-tests && npm run test:browser:multiple-choice && npm run test:browser:answer-forms && npm run test:browser:tkinter && npm run test:browser:parsons",
     "test:browser:autocomplete": "node tools/browser-regression/python-autocomplete-smoke.js",
     "test:browser:ruff-diagnostics": "node tools/browser-regression/python-ruff-diagnostics-smoke.js",
     "test:browser:pyrefly-diagnostics": "node tools/browser-regression/python-pyrefly-diagnostics-smoke.js",
@@ -26,7 +26,8 @@
     "lint": "stylelint --allow-empty-input './src/**/*.scss' && eslint './src/**/*.js'",
     "build": "webpack",
     "watch": "webpack --watch",
-    "test:browser:isolated-execution": "node tools/browser-regression/python-isolated-execution-smoke.js"
+    "test:browser:isolated-execution": "node tools/browser-regression/python-isolated-execution-smoke.js",
+    "test:browser:parsons": "node tools/browser-regression/python-parsons-smoke.js"
   },
   "repository": {
     "type": "git",

@@ -632,6 +632,10 @@
                   {
                     "label": "Notiz (für Lernende nicht sichtbar)",
                     "description": "Optionale Notiz für Lehrkräfte. Sie wird in der Aufgabe nicht angezeigt."
+                  },
+                  {
+                    "label": "Austauschbarer Block",
+                    "description": "Zeilen mit derselben Kennung dürfen in beliebiger Reihenfolge stehen, der Block selbst behält seine Position. Der Aufgaben-Assistent trägt die Kennung für vertauschbare Zeilen automatisch ein. Leer lassen, wenn die Reihenfolge zählt."
                   }
                 ]
               }
