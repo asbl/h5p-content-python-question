@@ -636,6 +636,28 @@
                   {
                     "label": "Interchangeable block",
                     "description": "Lines with the same label may appear in any order; the block itself keeps its position. The task assistant fills the label in for interchangeable lines. Leave empty for lines whose order counts."
+                  },
+                  {
+                    "label": "Fixed line",
+                    "description": "Pins the line at its position: it always stays in the program, cannot be moved and no other line may cross it. Useful as a scaffold."
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Distractors",
+              "description": "Extra lines that look plausible but do not belong to the program. They start in the unused lines area and must be left there.",
+              "entity": "distractor",
+              "field": {
+                "label": "Distractor",
+                "fields": [
+                  {
+                    "label": "Code",
+                    "description": "A single line of Python code that looks plausible but does not belong to the program."
+                  },
+                  {
+                    "label": "Note (not shown to learners)",
+                    "description": "Optional note for teachers. It is not displayed in the task."
                   }
                 ]
               }

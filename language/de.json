@@ -636,6 +636,28 @@
                   {
                     "label": "Austauschbarer Block",
                     "description": "Zeilen mit derselben Kennung dürfen in beliebiger Reihenfolge stehen, der Block selbst behält seine Position. Der Aufgaben-Assistent trägt die Kennung für vertauschbare Zeilen automatisch ein. Leer lassen, wenn die Reihenfolge zählt."
+                  },
+                  {
+                    "label": "Fest vorgegebene Zeile",
+                    "description": "Heftet die Zeile an ihrer Position fest: Sie bleibt immer im Programm, kann nicht verschoben werden und keine andere Zeile darf sie überkreuzen. Sinnvoll als Gerüst."
+                  }
+                ]
+              }
+            },
+            {
+              "label": "Distraktoren",
+              "description": "Zusätzliche Zeilen, die plausibel aussehen, aber nicht zum Programm gehören. Sie starten im Vorrat und müssen dort bleiben.",
+              "entity": "Distraktor",
+              "field": {
+                "label": "Distraktor",
+                "fields": [
+                  {
+                    "label": "Code",
+                    "description": "Eine einzelne Python-Zeile, die plausibel aussieht, aber nicht zum Programm gehört."
+                  },
+                  {
+                    "label": "Hinweis (wird Lernenden nicht angezeigt)",
+                    "description": "Optionaler Hinweis für Lehrkräfte. Er wird in der Aufgabe nicht angezeigt."
                   }
                 ]
               }

@@ -1,7 +1,8 @@
 /*
  * Parsons smoke tests: slot grading in the real player and the block
  * suggestion in the real H5P editor. Writes its own content fixtures, so it
- * runs against a plain `invoke serve` without prepared content.
+ * runs against a plain `invoke serve` without prepared content. Covers the
+ * enrichment variants: fixed scaffold lines and distractors with a depot.
  *
  *   node tools/browser-regression/python-parsons-smoke.js
  *   H5P_CHROMIUM_PATH=/usr/bin/chromium H5P_HEADED=1 node ...
@@ -39,9 +40,10 @@ const DEPENDENCIES = [
  * @param {string} folder Content folder name.
  * @param {string} title Human readable title.
  * @param {Array<object>} lines Parsons lines with optional block label.
+ * @param {object} [parsons] Extra Parsons settings, e.g. distractors.
  * @returns {void}
  */
-function writeFixture(folder, title, lines) {
+function writeFixture(folder, title, lines, parsons = {}) {
   const target = path.join(contentRoot, folder);
   fs.mkdirSync(target, { recursive: true });
   fs.writeFileSync(path.join(target, 'h5p.json'), JSON.stringify({
@@ -60,7 +62,7 @@ function writeFixture(folder, title, lines) {
     editorSettings: { instructions: 'Ordne die Codezeilen zu einem lauffähigen Programm.' },
     gradingSettings: {
       gradingMethod: 'parsons',
-      parsons: { lines, explanation: 'Die Zuweisungen sind unabhängig voneinander.' },
+      parsons: { lines, explanation: 'Die Zuweisungen sind unabhängig voneinander.', ...parsons },
     },
     advancedOptions: { showConsole: true, enableSaveLoadButtons: false },
   }, null, 2));
@@ -303,10 +305,136 @@ async function editorBlocks(browser) {
   expect(correct === 3, `Saved block must accept the swapped order, got ${correct} correct lines`);
 }
 
+/**
+ * A fixed scaffold line is pinned in place, cannot be moved and blocks other
+ * lines from crossing it; the task around it stays solvable.
+ * @param {import('playwright').Browser} browser Browser instance.
+ * @returns {Promise<void>}
+ */
+async function fixedScaffold(browser) {
+  const folder = 'PythonParsonsFixed';
+  writeFixture(folder, 'Parsons mit fester Zeile', [
+    { code: 'zahlen = [3, 1, 2]' },
+    { code: 'zahlen.sort()', fixed: true },
+    { code: 'print(zahlen[0])' },
+    { code: 'print(zahlen[1])' },
+  ]);
+  const { page, frame } = await openPlayer(browser, folder);
+
+  const ids = await lineIds(frame);
+  expect(ids.length === 4, `Expected four lines, got ${ids.length}`);
+  expect(ids[1] === 'line_1', `The fixed line must start at its authored position, got ${JSON.stringify(ids)}`);
+  expect(JSON.stringify(ids) !== JSON.stringify(['line_0', 'line_1', 'line_2', 'line_3']),
+    'The task must not start solved.');
+
+  const fixedItem = frame.locator('.codequestion-parsons-item[data-line-id="line_1"]');
+  expect(await fixedItem.locator('.codequestion-parsons-item__move').count() === 0,
+    'The fixed line must not have move buttons.');
+  expect(await fixedItem.evaluate((item) => item.draggable) === false,
+    'The fixed line must not be draggable.');
+  expect(await fixedItem.evaluate((item) => item.classList.contains('codequestion-parsons-item--fixed')) === true,
+    'The fixed line must carry the fixed marker class.');
+
+  // Arrange the solved program, then prove the scaffold still blocks moves.
+  await arrange(frame, ['line_0', 'line_1', 'line_2', 'line_3']);
+  const blockedIds = await lineIds(frame);
+
+  // Moving the line directly below the fixed one upward is blocked by the
+  // scaffold; the swap would cross the fixed line.
+  await frame.locator('.codequestion-parsons-item[data-line-id="line_2"]')
+    .locator('.codequestion-parsons-item__move--up').click();
+  expect(JSON.stringify(await lineIds(frame)) === JSON.stringify(blockedIds),
+    'No line may cross the fixed line.');
+  const feedback = await checkAnswer(page, frame);
+  const correct = await frame.locator('.codequestion-parsons-item--correct').count();
+
+  expect(correct === 4, `Expected four correct lines, got ${correct}`);
+  expect(/1\s*\/\s*1|1 von 1/.test(feedback) || /bestanden|passed/i.test(feedback),
+    `Expected full score around the scaffold, got "${feedback}"`);
+
+  await retry(page, frame);
+}
+
+/**
+ * With distractors the program starts empty and everything movable sits in
+ * the depot; the learner builds the program, leaves the distractor behind,
+ * and a distractor placed in the program fails the check.
+ * @param {import('playwright').Browser} browser Browser instance.
+ * @returns {Promise<void>}
+ */
+async function distractorDepot(browser) {
+  const folder = 'PythonParsonsDistractors';
+  writeFixture(folder, 'Parsons mit Distraktoren', [
+    { code: 'a = 1' },
+    { code: 'b = 2' },
+    { code: 'print(a + b)' },
+  ], {
+    distractors: [{ code: 'print(a)' }],
+  });
+  const { page, frame } = await openPlayer(browser, folder);
+
+  const depot = frame.locator('.codequestion-parsons-depot');
+  expect(await depot.count() === 1, 'The depot area must be rendered for distractor tasks.');
+  expect(await frame.locator('.codequestion-parsons-list:not(.codequestion-parsons-depot) > .codequestion-parsons-item').count() === 0,
+    'The program must start empty.');
+  expect(await depot.locator('.codequestion-parsons-item').count() === 4,
+    'All movable lines and distractors must start in the depot.');
+
+  const insert = async (lineId) => frame
+    .locator(`.codequestion-parsons-item[data-line-id="${lineId}"]`)
+    .locator('.codequestion-parsons-item__move--insert')
+    .click();
+
+  await insert('line_0');
+  await insert('line_1');
+  await insert('line_2');
+
+  const ids = await lineIds(frame);
+  expect(JSON.stringify(ids.slice(0, 3)) === JSON.stringify(['line_0', 'line_1', 'line_2']),
+    `The program must hold the solution in order, got ${JSON.stringify(ids)}`);
+  expect(await depot.locator('.codequestion-parsons-item').count() === 1,
+    'Only the distractor must remain in the depot.');
+
+  const feedback = await checkAnswer(page, frame);
+  const correct = await frame.locator('.codequestion-parsons-item--correct').count();
+  expect(correct === 4,
+    `Solution lines and the left-out distractor must be correct, got ${correct}`);
+  expect(/1\s*\/\s*1|1 von 1/.test(feedback) || /bestanden|passed/i.test(feedback),
+    `Expected full score without the distractor, got "${feedback}"`);
+
+  await retry(page, frame);
+  expect(await frame.locator('.codequestion-parsons-list:not(.codequestion-parsons-depot) > .codequestion-parsons-item').count() === 0,
+    'Retry must rebuild the empty program.');
+  expect(await depot.locator('.codequestion-parsons-item').count() === 4,
+    'Retry must shuffle everything back into the depot.');
+
+  await insert('line_0');
+  await insert('line_1');
+  await insert('line_2');
+  await insert('distractor_0');
+
+  const failedFeedback = await checkAnswer(page, frame);
+  const distractorItem = frame.locator('.codequestion-parsons-item[data-line-id="distractor_0"]');
+  expect(await distractorItem.evaluate((item) => item.classList.contains('codequestion-parsons-item--incorrect')) === true,
+    'A distractor placed in the program must be marked wrong.');
+  expect(/nicht bestanden|you failed/i.test(failedFeedback),
+    `A distractor in the program must fail the check, got "${failedFeedback}"`);
+
+  await retry(page, frame);
+}
+
 (async () => {
   const browser = await chromium.launch({ headless, executablePath });
   try {
-    for (const [name, run] of Object.entries({ identicalLines, interchangeableBlock, rotationFeedback, editorBlocks })) {
+    const scenarios = {
+      identicalLines,
+      interchangeableBlock,
+      rotationFeedback,
+      editorBlocks,
+      fixedScaffold,
+      distractorDepot,
+    };
+    for (const [name, run] of Object.entries(scenarios)) {
       await run(browser);
       console.log(`ok: ${name}`);
     }
