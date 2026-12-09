@@ -46,6 +46,14 @@ const DEPENDENCIES = [
 function writeFixture(folder, title, lines, parsons = {}) {
   const target = path.join(contentRoot, folder);
   fs.mkdirSync(target, { recursive: true });
+  // Drop persisted learner sessions and versioned backups so every run
+  // starts from the authored content (otherwise the editor offers a reset).
+  fs.rmSync(path.join(target, 'sessions'), { recursive: true, force: true });
+  for (const entry of fs.readdirSync(target)) {
+    if (/^\d+\.\d+_/.test(entry)) {
+      fs.rmSync(path.join(target, entry), { recursive: true, force: true });
+    }
+  }
   fs.writeFileSync(path.join(target, 'h5p.json'), JSON.stringify({
     title,
     language: 'de',

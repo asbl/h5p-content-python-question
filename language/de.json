@@ -663,6 +663,10 @@
               }
             },
             {
+              "label": "Einrückung durch Lernende festlegen",
+              "description": "Wenn aktiviert, werden die Zeilen ohne Einrückung angezeigt und die Lernenden müssen zusätzlich zur Position die Einrückungsstufe jeder Zeile setzen. Die Autoren-Einrückung legt die korrekten Stufen fest."
+            },
+            {
               "label": "Erklärung nach dem Prüfen",
               "description": "Optionale kurze Erklärung, die nach dem Prüfen der Antwort angezeigt wird, egal ob richtig oder falsch. Erkläre, warum die richtige Antwort stimmt und welches Missverständnis hinter den falschen steckt. Markdown wird unterstützt."
             }

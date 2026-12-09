@@ -663,6 +663,10 @@
               }
             },
             {
+              "label": "Learners set the indentation",
+              "description": "When enabled, lines are shown without indentation and learners must set each line's indent level in addition to its position. The authored indentation defines the correct levels."
+            },
+            {
               "label": "Explanation after checking",
               "description": "Optional short explanation shown after the learner checks the answer, whether it was right or wrong. Say why the correct answer is correct and which misconception the wrong ones reveal. Markdown is supported."
             }

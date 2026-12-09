@@ -1315,6 +1315,13 @@
                         }
                     },
                     {
+                        "name": "indentationTask",
+                        "type": "boolean",
+                        "label": "Learners set the indentation",
+                        "description": "When enabled, lines are shown without indentation and learners must set each line's indent level in addition to its position. The authored indentation defines the correct levels.",
+                        "default": false
+                    },
+                    {
                         "name": "explanation",
                         "type": "text",
                         "widget": "textarea",
