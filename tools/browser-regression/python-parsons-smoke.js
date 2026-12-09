@@ -31,8 +31,8 @@ const DEPENDENCIES = [
   ['H5P.Components', 1, 0],
   ['H5P.Question', 1, 5],
   ['H5P.LibCodeTools', 6, 106],
-  ['H5P.CodeQuestion', 6, 146],
-  ['H5P.PythonQuestion', 6, 183],
+  ['H5P.CodeQuestion', 6, 152],
+  ['H5P.PythonQuestion', 6, 189],
 ];
 
 /**

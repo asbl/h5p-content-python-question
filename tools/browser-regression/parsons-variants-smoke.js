@@ -29,12 +29,12 @@ const BASE_DEPS = [
   ['H5P.Components', 1, 0],
   ['H5P.Question', 1, 5],
   ['H5P.LibCodeTools', 6, 106],
-  ['H5P.CodeQuestion', 6, 149],
+  ['H5P.CodeQuestion', 6, 152],
 ];
 const MACHINE_DEPS = {
-  'H5P.PythonQuestion': [['H5P.PythonQuestion', 6, 186]],
-  'H5P.SQLQuestion': [['H5P.LibMathTools', 1, 0], ['H5P.SQLQuestion', 6, 110]],
-  'H5P.AutomataQuestion': [['H5P.LibAutomataTools', 1, 1], ['H5P.AutomataQuestion', 1, 10]],
+  'H5P.PythonQuestion': [['H5P.PythonQuestion', 6, 189]],
+  'H5P.SQLQuestion': [['H5P.LibMathTools', 1, 0], ['H5P.SQLQuestion', 6, 113]],
+  'H5P.AutomataQuestion': [['H5P.LibAutomataTools', 1, 1], ['H5P.AutomataQuestion', 1, 13]],
 };
 
 /**
@@ -45,7 +45,7 @@ const MACHINE_DEPS = {
  * @param {object} parsons Parsons grading settings (lines, distractors, ...).
  * @returns {void}
  */
-function writeFixture(machineName, folder, title, parsons) {
+function writeFixture(machineName, folder, title, parsons, gradingMethod = 'parsons') {
   const target = path.join(contentRoot, folder);
   fs.mkdirSync(target, { recursive: true });
   // Drop persisted learner sessions and versioned backups so every run
@@ -72,8 +72,8 @@ function writeFixture(machineName, folder, title, parsons) {
     contentType: 'text_only',
     editorSettings: { instructions: 'Ordne die Codezeilen zu einem lauffähigen Programm.' },
     gradingSettings: {
-      gradingMethod: 'parsons',
-      parsons,
+      gradingMethod,
+      [gradingMethod]: gradingMethod === 'parsons' ? parsons : parsons,
     },
     advancedOptions: { showConsole: true, enableSaveLoadButtons: false },
   }, null, 2));
@@ -283,10 +283,58 @@ async function automataParsons(browser) {
   await retry(page, frame);
 }
 
+/**
+ * Sort items can be reordered by touch dragging as well (pointer events),
+ * since HTML5 drag and drop is mouse-only.
+ * @param {import('playwright').Browser} browser Browser instance.
+ * @returns {Promise<void>}
+ */
+async function sortTouchDrag(browser) {
+  const folder = 'PythonSortTouch';
+  writeFixture('H5P.PythonQuestion', folder, 'Sortieren per Touch', {
+    items: [{ text: 'Schritt 1' }, { text: 'Schritt 2' }, { text: 'Schritt 3' }],
+  }, 'sortItems');
+  const page = await browser.newPage();
+  await page.goto(`${baseUrl}/view/H5P.PythonQuestion/${folder}`, { waitUntil: 'load' });
+  const iframe = await page.waitForSelector('iframe.h5p-iframe', { timeout: 30000 });
+  const frame = await iframe.contentFrame();
+  await frame.waitForSelector('.codequestion-sort-item', { timeout: 30000 });
+
+  const ids = () => frame.locator('.codequestion-sort-item')
+    .evaluateAll((items) => items.map((item) => item.dataset.itemId));
+  const before = await ids();
+  expect(before.length === 3, `Expected three sort items, got ${JSON.stringify(before)}`);
+
+  await frame.evaluate(() => {
+    const items = [...document.querySelectorAll('.codequestion-sort-item')];
+    const source = items[items.length - 1];
+    const target = items[0];
+    const sourceRect = source.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    const x = sourceRect.x + sourceRect.width / 2;
+    const opts = (y) => ({
+      bubbles: true, pointerType: 'touch', pointerId: 1, clientX: x, clientY: y,
+    });
+    source.dispatchEvent(new PointerEvent('pointerdown', opts(sourceRect.y + sourceRect.height / 2)));
+    for (let step = 1; step <= 6; step += 1) {
+      const y = sourceRect.y + (targetRect.y - sourceRect.y) * (step / 6);
+      window.dispatchEvent(new PointerEvent('pointermove', opts(y)));
+    }
+    window.dispatchEvent(new PointerEvent('pointerup', opts(targetRect.y + targetRect.height / 2)));
+  });
+  await page.waitForTimeout(300);
+
+  const after = await ids();
+  expect(after[0] === before[before.length - 1],
+    `Touch drag must move the last item to the top, got ${JSON.stringify(after)} (was ${JSON.stringify(before)})`);
+
+  await page.close();
+}
+
 (async () => {
   const browser = await chromium.launch({ headless, executablePath });
   try {
-    for (const [name, run] of Object.entries({ indentTask, touchDrag, sqlParsons, automataParsons })) {
+    for (const [name, run] of Object.entries({ indentTask, touchDrag, sortTouchDrag, sqlParsons, automataParsons })) {
       await run(browser);
       console.log(`ok: ${name}`);
     }
