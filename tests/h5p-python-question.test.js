@@ -147,7 +147,7 @@ describe('PythonQuestion', () => {
     );
     expect(question.getRuntimeOptions()).toEqual({
       runner: 'pyodide',
-      isolatedExecution: false,
+      isolatedExecution: true,
       l10n: question.runtimeL10n,
       packages: ['numpy', 'pygame-ce', 'sqlite3'],
       packageUrls: {},
@@ -295,7 +295,7 @@ describe('PythonQuestion', () => {
       pyodideOptions: {
         packages: ['numpy'],
       },
-      advancedOptions: {},
+      advancedOptions: { isolatedExecution: false },
     }, 8);
 
     const idleCallback = window.requestIdleCallback.mock.calls[0][0];
@@ -314,7 +314,7 @@ describe('PythonQuestion', () => {
   });
 
   it('warms the core interpreter during idle time without additional packages', async () => {
-    const question = new PythonQuestion({ pythonRunner: 'pyodide' }, 20);
+    const question = new PythonQuestion({ pythonRunner: 'pyodide', advancedOptions: { isolatedExecution: false } }, 20);
     expect(mocks.getSharedPyodide).not.toHaveBeenCalled();
     await window.requestIdleCallback.mock.calls[0][0]();
     expect(mocks.getSharedPyodide).toHaveBeenCalledWith(
@@ -396,7 +396,7 @@ describe('PythonQuestion', () => {
       pyodideOptions: {
         packages: ['numpy'],
       },
-      advancedOptions: {},
+      advancedOptions: { isolatedExecution: false },
     }, 9);
 
     expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), 200);

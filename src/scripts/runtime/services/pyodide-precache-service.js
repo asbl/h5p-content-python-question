@@ -3,6 +3,41 @@ import { getPythonPackageUrlMap, normalizePythonPackageEntries, PYTHON_MINIWORLD
 import { normalizePyodideScriptUrl, sharedPyodideRuntimeState } from './pyodide-runtime-service';
 
 export const PYODIDE_FETCH_CACHE_NAME = 'h5p-pythonquestion-pyodide-fetch-v3';
+const PYODIDE_FETCH_CACHE_NAME_PREFIX = 'h5p-pythonquestion-pyodide-fetch-';
+const PREFETCH_TIMEOUT_MS = 20000;
+
+/**
+ * Fetches one precache asset with a timeout, so a hanging CDN cannot stall the
+ * precache forever (the normal run path still reports real failures).
+ * @param {string} url Asset URL.
+ * @returns {Promise<Response>} Fetch promise.
+ */
+function fetchPrefetchAsset(url) {
+  const init = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? { signal: AbortSignal.timeout(PREFETCH_TIMEOUT_MS) }
+    : undefined;
+  return window.fetch(url, init);
+}
+
+/**
+ * Deletes CacheStorage entries of older precache cache versions so the
+ * persistent cache cannot grow unbounded across library updates.
+ * @returns {Promise<void>}
+ */
+export async function cleanupStalePyodideFetchCaches() {
+  if (typeof window === 'undefined' || typeof window.caches === 'undefined') {
+    return;
+  }
+  try {
+    const keys = await window.caches.keys();
+    await Promise.all(keys
+      .filter((name) => name.startsWith(PYODIDE_FETCH_CACHE_NAME_PREFIX) && name !== PYODIDE_FETCH_CACHE_NAME)
+      .map((name) => window.caches.delete(name)));
+  }
+  catch (_) {
+    // Best-effort cleanup; a failing CacheStorage must not break precache.
+  }
+}
 const MINIWORLDS_WHEEL_CACHE_STORAGE_KEY = 'h5p-pythonquestion-miniworlds-wheel-cache-v1';
 const MINIWORLDS_WHEEL_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
@@ -381,6 +416,7 @@ export async function precachePyodideAssets(options = {}, packages = []) {
 
   if (options.persistentPyodideCache !== false) {
     installPyodideFetchCache(scriptUrl);
+    cleanupStalePyodideFetchCaches();
   }
 
   // Resolve Miniworlds wheel URLs in parallel with the core asset downloads.
@@ -400,7 +436,7 @@ export async function precachePyodideAssets(options = {}, packages = []) {
     }));
 
   const coreAssetUrls = PYODIDE_PRECACHE_CORE_ASSETS.map((assetName) => new URL(assetName, indexURL).toString());
-  const coreRequests = coreAssetUrls.map((url) => window.fetch(url));
+  const coreRequests = coreAssetUrls.map((url) => fetchPrefetchAsset(url));
   // Attach rejection handlers immediately, but don't put the large WASM and
   // stdlib downloads ahead of package discovery in the critical path.
   const coreSettled = Promise.allSettled(coreRequests);
@@ -428,7 +464,7 @@ export async function precachePyodideAssets(options = {}, packages = []) {
         }
       }
 
-      await Promise.allSettled([...new Set([...packageUrls, ...guiUrls])].map((url) => window.fetch(url)));
+      await Promise.allSettled([...new Set([...packageUrls, ...guiUrls])].map((url) => fetchPrefetchAsset(url)));
     }
     catch (_) {
       // Precache is opportunistic. The regular Pyodide loading path reports any

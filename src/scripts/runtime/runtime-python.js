@@ -8,6 +8,7 @@ import {
 import { getImportedPythonModules, getImportedPythonPackages, PYTHON_MINIWORLDS_PACKAGES, PYTHON_WORKER_EXCLUDED_PACKAGES, stripPythonLiteralsAndComments } from '../services/python-package-utils';
 import { logPythonDiagnostic } from '../services/python-diagnostics';
 import { precachePyodideAssets } from './services/pyodide-runtime-service';
+import { preparePyodideWorker } from './services/pyodide-worker-preload';
 import { isPyodidePreloadEnabled } from './services/pyodide-preload-policy';
 
 /**
@@ -79,7 +80,7 @@ export default class PythonRuntime extends H5P.Runtime {
    */
   schedulePyodidePreload() {
     if (
-      !isPyodidePreloadEnabled() || this.runnerType !== 'pyodide' || this.runner instanceof PyodideWorkerRunner ||
+      !isPyodidePreloadEnabled() || this.runnerType !== 'pyodide' ||
       this._pyodidePreloadScheduled
     ) {
       return;
@@ -97,11 +98,24 @@ export default class PythonRuntime extends H5P.Runtime {
     }
 
     const preload = () => {
-      this.getRunner().setup().catch((error) => {
-        // The normal run path reports setup failures to the learner. A failed
-        // speculative preload must not surface an error before they run code.
+      if (this.runner instanceof PyodideWorkerRunner || this.shouldUseWorker()) {
+        this.getRunner().setup().catch((error) => {
+          // The normal run path reports setup failures to the learner. A failed
+          // speculative preload must not surface an error before they run code.
+          logPythonDiagnostic(this.options, 'Unable to preload the Pyodide runtime', error);
+        });
+        return;
+      }
+      // Canvas tasks must execute on the main thread (DOM access), but the
+      // pyodide core, wasm and wheels can still be warmed inside a worker so
+      // the editor is not blocked; the browser HTTP cache then makes the
+      // later main-thread setup much faster.
+      try {
+        preparePyodideWorker(this.options);
+      }
+      catch (error) {
         logPythonDiagnostic(this.options, 'Unable to preload the Pyodide runtime', error);
-      });
+      }
     };
 
     if (typeof window?.requestIdleCallback === 'function') {
@@ -189,7 +203,7 @@ export default class PythonRuntime extends H5P.Runtime {
    * @returns {boolean} True when worker execution is enabled and supported.
    */
   shouldUseWorker() {
-    return this.options.isolatedExecution === true
+    return this.options.isolatedExecution !== false
       && typeof Worker !== 'undefined'
       && !this.containsCanvasCode()
       && ![...(this.options.packages || []), ...this.getPreloadPackageHints()].some((name) =>

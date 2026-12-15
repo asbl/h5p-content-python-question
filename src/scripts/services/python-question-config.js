@@ -217,7 +217,8 @@ export function normalizePythonAdvancedOptions(advancedOptions = {}, pyodideOpti
   const siteUrls = getSiteLibraryUrls();
 
   return {
-    isolatedExecution: advancedOptions?.isolatedExecution === true,
+    // Worker isolation is the default; it can only be disabled explicitly.
+    isolatedExecution: advancedOptions?.isolatedExecution !== false,
     showConsole: advancedOptions?.showConsole !== false,
     disableOutputPopups: advancedOptions?.disableOutputPopups === true,
     enableImageUploads: advancedOptions?.enableImageUploads === true,
@@ -344,7 +345,7 @@ export function buildPythonCodeContainerOptions(parentOptions, config, editorPar
 export function buildPythonRuntimeOptions(config, runtimeL10n) {
   return {
     runner: config?.runner || 'skulpt',
-    isolatedExecution: config?.advancedOptions?.isolatedExecution === true,
+    isolatedExecution: config?.advancedOptions?.isolatedExecution !== false,
     l10n: runtimeL10n,
     packages: [...(config?.packages || [])],
     packageUrls: { ...(config?.packageUrls || {}) },

@@ -20,7 +20,7 @@ import {
   writePyodideRuntimeOutput,
 } from '../src/scripts/runtime/services/pyodide-runtime-service.js';
 import { PYTHON_GUI_WHEEL_URLS } from '../src/scripts/services/python-gui-packages';
-import { installPyodideFetchCache, MINIWORLDS_PINNED_VERSIONS } from '../src/scripts/runtime/services/pyodide-precache-service.js';
+import { cleanupStalePyodideFetchCaches, installPyodideFetchCache, MINIWORLDS_PINNED_VERSIONS } from '../src/scripts/runtime/services/pyodide-precache-service.js';
 
 const pinnedMiniworldsVersion = MINIWORLDS_PINNED_VERSIONS.miniworlds;
 const miniworldsMetadataUrl = `https://pypi.org/pypi/miniworlds/${pinnedMiniworldsVersion}/json`;
@@ -300,7 +300,7 @@ describe('Pyodide runtime service', () => {
       const preload = precachePyodideAssets({
         pyodideCdnUrl: 'https://cdn.example.com/', packages: ['numpy'], persistentPyodideCache: false,
       });
-      await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith('https://cdn.example.com/numpy.whl'));
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith('https://cdn.example.com/numpy.whl', expect.objectContaining({ signal: expect.any(AbortSignal) })));
       releaseCore({ ok: true });
       await preload;
     }
@@ -318,15 +318,15 @@ describe('Pyodide runtime service', () => {
     }));
     try {
       await precachePyodideAssets({ persistentPyodideCache: false }, ['guizero']);
-      expect(window.fetch).toHaveBeenCalledWith(PYTHON_GUI_WHEEL_URLS['tkinter-web-backend']);
+      expect(window.fetch).toHaveBeenCalledWith(PYTHON_GUI_WHEEL_URLS['tkinter-web-backend'], expect.objectContaining({ signal: expect.any(AbortSignal) }));
       window.fetch.mockClear();
       const url = 'https://example.org/tkinter_web_backend-0.1.4-py3-none-any.whl';
       await precachePyodideAssets({
         persistentPyodideCache: false,
         packageUrls: { 'tkinter-web-backend': url },
       }, ['guizero']);
-      expect(window.fetch).toHaveBeenCalledWith(url);
-      expect(window.fetch).not.toHaveBeenCalledWith(PYTHON_GUI_WHEEL_URLS['tkinter-web-backend']);
+      expect(window.fetch).toHaveBeenCalledWith(url, expect.objectContaining({ signal: expect.any(AbortSignal) }));
+      expect(window.fetch).not.toHaveBeenCalledWith(PYTHON_GUI_WHEEL_URLS['tkinter-web-backend'], expect.anything());
     }
     finally {
       window.fetch = originalFetch;
@@ -488,5 +488,44 @@ describe('Pyodide runtime service', () => {
     await warmPyodidePackageImports(pyodide, []);
 
     expect(pyodide.runPythonAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe('Pyodide precache fetch hygiene', () => {
+  it('deletes older fetch-cache versions but keeps the current one', async () => {
+    const deleted = [];
+    vi.stubGlobal('caches', {
+      keys: vi.fn(async () => [
+        'h5p-pythonquestion-pyodide-fetch-v2',
+        'h5p-pythonquestion-pyodide-fetch-v3',
+        'h5p-pythonquestion-pyodide-fetch-v4',
+        'other-library-cache',
+      ]),
+      delete: vi.fn(async (name) => { deleted.push(name); return true; }),
+    });
+
+    await cleanupStalePyodideFetchCaches();
+
+    expect(deleted.sort()).toEqual([
+      'h5p-pythonquestion-pyodide-fetch-v2',
+      'h5p-pythonquestion-pyodide-fetch-v4',
+    ]);
+    vi.unstubAllGlobals();
+  });
+
+  it('precache fetches carry an abort timeout', async () => {
+    const originalFetch = window.fetch;
+    window.fetch = vi.fn(async () => ({ ok: true, clone: () => ({ json: async () => ({ packages: {} }) }) }));
+    try {
+      await precachePyodideAssets({ pyodideCdnUrl: 'https://cdn.example.com/', persistentPyodideCache: false });
+      const calls = window.fetch.mock.calls;
+      expect(calls.length).toBeGreaterThan(0);
+      calls.forEach(([, init]) => {
+        expect(init?.signal).toBeInstanceOf(AbortSignal);
+      });
+    }
+    finally {
+      window.fetch = originalFetch;
+    }
   });
 });

@@ -99,7 +99,7 @@ export default class PythonQuestion extends H5P.CodeQuestion {
     this._earlyPyodidePreloadScheduled = true;
     const options = buildPythonRuntimeOptions(this.pythonConfig, this.runtimeL10n);
     const packages = [...this.pythonConfig.packages];
-    const isolated = options.isolatedExecution === true
+    const isolated = options.isolatedExecution !== false
       && !packages.some((name) => PYTHON_WORKER_EXCLUDED_PACKAGES.includes(name));
 
     if (!isolated) precachePyodideAssets(options, packages).catch(() => {

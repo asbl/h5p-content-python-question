@@ -6,6 +6,7 @@ const {
   CanvasRuntimeManagerMock,
   getPythonL10nValueMock,
   precachePyodideAssetsMock,
+  preparePyodideWorkerMock,
   canvasManagers,
 } = vi.hoisted(() => {
   const canvasManagers = [];
@@ -29,6 +30,7 @@ const {
 
   const getPythonL10nValueMock = vi.fn(() => 'Python runtime');
   const precachePyodideAssetsMock = vi.fn(() => Promise.resolve());
+  const preparePyodideWorkerMock = vi.fn();
 
   return {
     SkulptRunnerMock,
@@ -36,6 +38,7 @@ const {
     CanvasRuntimeManagerMock,
     getPythonL10nValueMock,
     precachePyodideAssetsMock,
+    preparePyodideWorkerMock,
     canvasManagers,
   };
 });
@@ -58,6 +61,10 @@ vi.mock('../src/scripts/services/python-l10n', () => ({
 
 vi.mock('../src/scripts/runtime/services/pyodide-runtime-service', () => ({
   precachePyodideAssets: precachePyodideAssetsMock,
+}));
+
+vi.mock('../src/scripts/runtime/services/pyodide-worker-preload', () => ({
+  preparePyodideWorker: preparePyodideWorkerMock,
 }));
 
 let PythonRuntime;
@@ -154,7 +161,7 @@ describe('PythonRuntime', () => {
     expect(first.setup).toHaveBeenCalledTimes(1);
   });
 
-  it('precaches Pyodide packages and preloads the SDL runtime during idle time for miniworlds', () => {
+  it('precaches Pyodide packages and warms a worker during idle time for miniworlds (canvas stays main-thread)', () => {
     const idleCallback = vi.fn();
     window.requestIdleCallback = idleCallback;
     const runtime = new PythonRuntime(vi.fn(), 'from miniworlds import World', { runner: 'pyodide' });
@@ -164,7 +171,10 @@ describe('PythonRuntime', () => {
     expect(precachePyodideAssetsMock).toHaveBeenCalledWith(runtime.options, ['miniworlds']);
     expect(idleCallback).toHaveBeenCalledWith(expect.any(Function), { timeout: 2000 });
     idleCallback.mock.calls[0][0]();
-    expect(runtime.runner.setup).toHaveBeenCalledTimes(1);
+    // SDL tasks run on the main thread, so the idle preload warms a worker
+    // instead of setting up the main-thread runner.
+    expect(preparePyodideWorkerMock).toHaveBeenCalledWith(runtime.options);
+    expect(runtime.runner.setup).not.toHaveBeenCalled();
   });
 
   it('preloads configured miniworlds even when the initial code has no import', () => {
@@ -187,6 +197,7 @@ describe('PythonRuntime', () => {
     const runtime = new PythonRuntime(vi.fn(), 'import numpy as np\nprint(np.arange(3))', {
       runner: 'pyodide',
       packages: ['numpy'],
+      isolatedExecution: false,
     });
 
     runtime.setup(createCodeContainer());
@@ -194,7 +205,10 @@ describe('PythonRuntime', () => {
     expect(precachePyodideAssetsMock).toHaveBeenCalledWith(runtime.options, ['numpy']);
     expect(idleCallback).toHaveBeenCalledWith(expect.any(Function), { timeout: 2000 });
     idleCallback.mock.calls[0][0]();
-    expect(runtime.runner.setup).toHaveBeenCalledTimes(1);
+    // Without worker isolation the idle preload warms a worker so the
+    // editor is not blocked; the main-thread runner is set up on first run.
+    expect(preparePyodideWorkerMock).toHaveBeenCalledWith(runtime.options);
+    expect(runtime.runner.setup).not.toHaveBeenCalled();
   });
 
   it('precaches core assets but does not fully preload Pyodide without libraries', () => {
