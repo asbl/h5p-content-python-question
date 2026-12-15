@@ -64,6 +64,7 @@ describe('PyodideCanvasService', () => {
 
   it('creates and reuses an accessible SDL canvas', () => {
     const runner = createRunner();
+    runner.l10n = { canvasAriaLabel: 'Test-Canvas' };
     const service = new PyodideCanvasService(runner);
     const canvasDiv = document.createElement('div');
 
@@ -73,8 +74,9 @@ describe('PyodideCanvasService', () => {
     expect(first).toBe(second);
     expect(first.classList.contains('pyodide-sdl-canvas')).toBe(true);
     expect(first.width).toBe(1);
-    expect(first.getAttribute('role')).toBe('img');
-    expect(first.getAttribute('aria-label')).toBe('Program canvas');
+    // Keyboard-interactive canvas: role=application, localized label.
+    expect(first.getAttribute('role')).toBe('application');
+    expect(first.getAttribute('aria-label')).toBe('Test-Canvas');
     expect(runner.finalizeSDLCanvasSetup).toHaveBeenCalledTimes(2);
   });
 

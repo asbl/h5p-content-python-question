@@ -67,8 +67,9 @@ export default class PyodideCanvasService {
     canvas.style.touchAction = 'none';
     canvas.style.cursor = 'auto';
     canvas.tabIndex = 0;
-    canvas.setAttribute('role', 'img');
-    canvas.setAttribute('aria-label', 'Program canvas');
+    // Keyboard-interactive canvas (events are forwarded to the worker).
+    canvas.setAttribute('role', 'application');
+    canvas.setAttribute('aria-label', getPythonL10nValue(runner?.l10n || {}, 'canvasAriaLabel'));
     canvasDiv.append(canvas);
     if (runner.pyodide?._api) runner.pyodide._api._skip_unwind_fatal_error = true;
     return runner.finalizeSDLCanvasSetup(canvas);

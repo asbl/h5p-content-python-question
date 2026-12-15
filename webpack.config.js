@@ -3,7 +3,8 @@ const sass = require('sass');
 const MiniCssExtractPlugin = require("mini-css-extract-plugin");
 const TerserPlugin = require('terser-webpack-plugin');
 
-const nodeEnv = process.env.NODE_ENV || 'development';
+const nodeEnv = process.env.NODE_ENV
+  || (process.argv.includes('--mode=production') ? 'production' : 'development');
 const isProd = (nodeEnv === 'production');
 
 module.exports = {

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetScriptLoaderCache } from '@libcodetools/scripts/services/script-loader';
 
 import {
   ALTERNATIVE_SKULPT_CDN_URL,
@@ -11,6 +12,7 @@ import {
 
 describe('Skulpt runtime service', () => {
   beforeEach(() => {
+    resetScriptLoaderCache();
     resetSharedSkulptRuntimeState();
     delete window.Sk;
     delete window.H5PIntegration;

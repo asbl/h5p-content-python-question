@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetScriptLoaderCache } from '@libcodetools/scripts/services/script-loader';
 
 import {
   clearPyodideExecutionLimit,
@@ -28,6 +29,7 @@ const miniworldsWheelUrl = `https://files.pythonhosted.org/packages/miniworlds-$
 
 describe('Pyodide runtime service', () => {
   beforeEach(() => {
+    resetScriptLoaderCache();
     resetSharedPyodideRuntimeState();
     window.loadPyodide = undefined;
     delete window.H5PIntegration;

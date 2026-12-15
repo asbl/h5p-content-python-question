@@ -1,6 +1,6 @@
 /* global loadPyodide */
 
-import { applyCspNonce } from '@libcodetools/scripts/services/csp';
+import { loadExternalScript } from '@libcodetools/scripts/services/script-loader';
 import {
   getPythonL10nValue,
   tPython,
@@ -280,26 +280,18 @@ export function ensurePyodideScript(url) {
     return state.loadPyodidePromise;
   }
 
-  state.loadPyodidePromise = new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = url;
-    script.async = true;
-    script.dataset.h5pPyodide = 'true';
-    applyCspNonce(script);
-    script.onload = () => {
-      if (window.loadPyodide) {
-        resolve();
-        return;
+  // Shared loader: dedupes per URL, applies the CSP nonce and rejects on a
+  // hanging CDN connection after the default timeout instead of pending forever.
+  state.loadPyodidePromise = loadExternalScript(url, { marker: 'data-h5p-pyodide' })
+    .then(() => {
+      if (!window.loadPyodide) {
+        throw new Error(tPython(getActivePyodideL10n(), 'pyodideMissingApi'));
       }
-
-      reject(new Error(tPython(getActivePyodideL10n(), 'pyodideMissingApi')));
-    };
-    script.onerror = () => reject(new Error(tPython(getActivePyodideL10n(), 'pyodideScriptLoadFailed', { url })));
-    document.head.appendChild(script);
-  }).catch((error) => {
-    state.loadPyodidePromise = null;
-    throw error;
-  });
+    })
+    .catch((error) => {
+      state.loadPyodidePromise = null;
+      throw error;
+    });
 
   return state.loadPyodidePromise;
 }

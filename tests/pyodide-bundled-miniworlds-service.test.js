@@ -17,7 +17,7 @@ describe('bundled Miniworlds wheel', () => {
 
     await installBundledMiniworldsWheel(pyodide, options, ['miniworlds']);
 
-    expect(fetchMock).toHaveBeenCalledWith(getBundledMiniworldsWheelUrl());
+    expect(fetchMock).toHaveBeenCalledWith(getBundledMiniworldsWheelUrl(), expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(pyodide.FS.writeFile).toHaveBeenCalledWith('/tmp/miniworlds-4.4.0.7-py3-none-any.whl', bytes);
     expect(options.packageUrls.miniworlds).toBe('emfs:/tmp/miniworlds-4.4.0.7-py3-none-any.whl');
   });
@@ -84,6 +84,7 @@ describe('bundled Miniworlds wheel', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith(
       'https://moodle.example/pluginfile.php/1/core_h5p/libraries/42/H5P.PythonQuestion-6.182/dist/miniworlds-4.4.0.7-py3-none-any.whl.txt',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
     expect(options.packageUrls.miniworlds).toBe('emfs:/tmp/miniworlds-4.4.0.7-py3-none-any.whl');
   });

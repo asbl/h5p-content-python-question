@@ -1,4 +1,4 @@
-import { applyCspNonce } from '@libcodetools/scripts/services/csp';
+import { loadExternalScript } from '@libcodetools/scripts/services/script-loader';
 
 export const DEFAULT_SKULPT_CDN_URL = 'https://cdn.jsdelivr.net/gh/StriveMath/p5-python-web@0.0.15/lib/skulpt.min.js';
 export const ALTERNATIVE_SKULPT_CDN_URL = 'https://rawcdn.githack.com/StriveMath/p5-python-web/0.0.15/lib/skulpt.min.js';
@@ -35,16 +35,9 @@ export function resolveSkulptRuntimeUrls(url = DEFAULT_SKULPT_CDN_URL) {
  * @returns {Promise<void>} Resolves once the script has loaded.
  */
 function appendScript(url, dataAttribute) {
-  return new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = url;
-    script.async = true;
-    script.dataset[dataAttribute] = 'true';
-    applyCspNonce(script);
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error(`Failed to load Skulpt runtime script: ${url}`));
-    document.head.appendChild(script);
-  });
+  // Shared loader: dedupes per URL, applies the CSP nonce and rejects on a
+  // hanging CDN connection after the default timeout instead of pending forever.
+  return loadExternalScript(url, { marker: `data-${dataAttribute.replace(/([A-Z])/g, '-$1').toLowerCase()}` });
 }
 
 /**

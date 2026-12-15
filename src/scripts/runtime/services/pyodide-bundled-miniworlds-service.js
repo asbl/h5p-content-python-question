@@ -54,7 +54,7 @@ async function fetchWheel(urls) {
   let lastStatus = 0;
   for (const url of urls) {
     try {
-      const response = await fetch(url);
+      const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
       if (response.ok) {
         return new Uint8Array(await response.arrayBuffer());
       }

@@ -24,8 +24,8 @@
     "test:browser:mouse-tutorial": "node tools/browser-regression/h5p-mouse-tutorial-regression.js",
     "test:browser:tutorial-canvas": "node tools/browser-regression/h5p-tutorial-canvas-sizing-regression.js",
     "lint": "stylelint --allow-empty-input './src/**/*.scss' && eslint './src/**/*.js'",
-    "build": "webpack",
-    "watch": "webpack --watch",
+    "build": "webpack --mode=production",
+    "watch": "webpack --watch --mode=development",
     "test:browser:isolated-execution": "node tools/browser-regression/python-isolated-execution-smoke.js",
     "test:browser:parsons": "node tools/browser-regression/python-parsons-smoke.js"
   },

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetScriptLoaderCache } from '@libcodetools/scripts/services/script-loader';
 
 import {
   ensureP5Script,
@@ -7,6 +8,7 @@ import {
 
 describe('p5 runtime service', () => {
   beforeEach(() => {
+    resetScriptLoaderCache();
     resetSharedP5RuntimeState();
     delete window.p5;
     delete window.H5PIntegration;

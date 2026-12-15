@@ -605,6 +605,10 @@ function filterCompletionOptions(options = [], prefix = '') {
     .map(({ option }) => option);
 }
 
+// Per-document cache for the full-document binding scan (WeakMap on the
+// immutable CodeMirror doc object).
+const docBindingsCache = new WeakMap();
+
 /**
  * Creates a CodeMirror completion source function for the Python editor.
  * @param {object} [settings] - Completion source settings.
@@ -614,12 +618,23 @@ function filterCompletionOptions(options = [], prefix = '') {
  */
 export function createPythonCompletionSource(settings = {}) {
   return (context) => {
-    const code = context.state?.doc?.toString?.() || '';
+    const doc = context.state?.doc;
+    const code = doc?.toString?.() || '';
     const completionContext = detectPythonCompletionContext(code, context.pos);
-    const bindings = inferPythonBindings(code);
+    // The document is immutable per CodeMirror transaction; cache the full-document
+    // binding scan per document object so it runs once per change, not per query.
+    let bindings = doc ? docBindingsCache.get(doc) : null;
+    if (!bindings) {
+      bindings = inferPythonBindings(code);
+      if (doc) {
+        docBindingsCache.set(doc, bindings);
+      }
+    }
     const workspaceFiles = typeof settings.getWorkspaceFiles === 'function'
       ? settings.getWorkspaceFiles()
       : (settings.workspaceFiles || []);
+    // Hoisted: previously computed up to 3x per call for the same array.
+    const workspaceModuleNames = getWorkspaceModuleNames(workspaceFiles);
     const packageNames = Array.isArray(settings.packageNames)
       ? settings.packageNames
       : [];
@@ -648,13 +663,13 @@ export function createPythonCompletionSource(settings = {}) {
       options = Array.from(new Set([
         ...COMMON_IMPORT_MODULES,
         ...normalizePackageImportNames(packageNames),
-        ...getWorkspaceModuleNames(workspaceFiles),
+        ...workspaceModuleNames,
       ])).map((moduleName) => createCompletionOption(moduleName, {
         type: 'module',
-        detail: getWorkspaceModuleNames(workspaceFiles).includes(moduleName)
+        detail: workspaceModuleNames.includes(moduleName)
           ? 'workspace module'
           : 'importable module',
-        boost: getWorkspaceModuleNames(workspaceFiles).includes(moduleName) ? 180 : 100,
+        boost: workspaceModuleNames.includes(moduleName) ? 180 : 100,
       }));
     }
     else {
