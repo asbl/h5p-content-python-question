@@ -455,7 +455,9 @@ export function startSDLEventPumpLoop(runner) {
     }).finally(() => {
       runner._sdlEventPumpInFlight = false;
     });
-  }, 50);
+    // 200ms (5 pumps/s) is plenty for input events and cuts worker roundtrips
+    // by 75% compared to 50ms while the canvas is merely visible.
+  }, 200);
 }
 
 /**

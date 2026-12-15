@@ -169,7 +169,10 @@ describe('SDL event pump loop', () => {
 
     startSDLEventPumpLoop(runner);
     await Promise.resolve();
+    // The pump interval is 200ms: no worker roundtrip at 50ms.
     await vi.advanceTimersByTimeAsync(50);
+    expect(runner.pyodide.runPythonAsync).not.toHaveBeenCalledWith('_h5p_pygame_event_pump()');
+    await vi.advanceTimersByTimeAsync(150);
 
     expect(runner.pyodide.runPythonAsync).toHaveBeenCalledWith(expect.stringContaining('def _h5p_pygame_event_pump():'));
     expect(runner.pyodide.runPythonAsync).toHaveBeenCalledWith('_h5p_pygame_event_pump()');

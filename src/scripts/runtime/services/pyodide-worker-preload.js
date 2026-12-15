@@ -92,7 +92,14 @@ export function preparePyodideWorker(options = {}) {
     };
     entry.worker.onmessage = ({ data: message }) => {
       if (preparedWorker !== entry) return;
-      if (message.type === 'ready') clearTimeout(entry.timer);
+      if (message.type === 'ready') {
+        // Re-arm the idle expiry: a prepared but never-used worker must be
+        // discarded after the TTL instead of living in memory forever.
+        clearTimeout(entry.timer);
+        entry.timer = setTimeout(() => {
+          if (preparedWorker === entry) discardPreparedPyodideWorker();
+        }, 120000);
+      }
       if (message.type === 'error') discardPreparedPyodideWorker();
     };
     entry.worker.postMessage({ type: 'prepare', ...data });
