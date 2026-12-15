@@ -2,7 +2,7 @@
   "title": "Python Question",
   "description": "Displays a Python Editor with Skulpt",
   "majorVersion": 6,
-  "minorVersion": 195,
+  "minorVersion": 196,
   "patchVersion": 0,
   "fullscreen": 1,
   "runnable": 1,
@@ -30,7 +30,7 @@
     {
       "machineName": "H5P.CodeQuestion",
       "majorVersion": 6,
-      "minorVersion": 158
+      "minorVersion": 159
     },
     {
       "machineName": "H5P.LibCodeTools",
