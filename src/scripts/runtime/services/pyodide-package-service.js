@@ -1,3 +1,4 @@
+import { diagnoseWheelError } from './pyodide-package-error';
 import {
   getImportedPythonPackages,
   getPythonPackageUrlMap,
@@ -283,6 +284,9 @@ export async function installPyodideMicropipPackages(pyodide, packages = [], opt
 
       await micropip.install.callKwargs(retryPackages, { deps: false });
     }
+  }
+  catch (error) {
+    throw await diagnoseWheelError(error, missingPackages, packageUrls, getActivePyodideL10n());
   }
   finally {
     if (typeof micropip.destroy === 'function') {

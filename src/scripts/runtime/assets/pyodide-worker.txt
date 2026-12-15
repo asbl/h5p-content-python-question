@@ -59,6 +59,10 @@ _h5p_builtins.input = _h5p_worker_input
         try {
           await micropip.install.callKwargs(micropipInstalls, { deps: false });
         }
+        catch (error) {
+          error.installingPackages = true;
+          throw error;
+        }
         finally {
           micropip.destroy?.();
         }
@@ -111,7 +115,7 @@ del _h5p_sys
     }
     catch (error) {
       flush();
-      self.postMessage({ type: 'error', message: String(error?.message || error) });
+      self.postMessage({ type: 'error', message: String(error?.message || error), installingPackages: !!error?.installingPackages });
     }
   };
 })();

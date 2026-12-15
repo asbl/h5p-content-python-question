@@ -288,4 +288,19 @@ describe('SkulptRunner', () => {
 
     expect(globalThis.Sk.TurtleGraphics.animate).toBe(false);
   });
+
+  it('marks the canvas as a stacked turtle layer for turtle and removes the mark for p5', () => {
+    const runtime = createRuntime();
+    const runner = new SkulptRunner(runtime, {});
+    runner.Sk = globalThis.Sk;
+
+    const canvasDiv = document.createElement('div');
+    canvasDiv.id = 'turtle-layer-canvas';
+    runner.setupTurtleDiv(canvasDiv);
+    expect(canvasDiv.classList.contains('skulpt-turtle')).toBe(true);
+
+    // p5 uses a single canvas: the turtle stacking class must not linger.
+    runner.setupP5(canvasDiv);
+    expect(canvasDiv.classList.contains('skulpt-turtle')).toBe(false);
+  });
 });

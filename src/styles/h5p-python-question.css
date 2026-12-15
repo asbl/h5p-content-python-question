@@ -38,6 +38,27 @@ canvas.pyodide-sdl-canvas:focus {
     display: block;
 }
 
+/* Skulpt stacks three layers using fixed negative margins. Keep the
+ * drawing buffers intact and scale all layers in the same grid cell. */
+.h5p-codequestion .page-canvas .canvas-wrapper .skulpt-turtle {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+}
+
+.h5p-codequestion .page-canvas .canvas-wrapper .skulpt-turtle > canvas {
+    grid-area: 1 / 1;
+    margin-top: 0 !important;
+    max-width: 100%;
+    height: auto;
+    border: 0;
+}
+
+.h5p-codequestion .page-canvas .canvas-wrapper .skulpt-turtle > canvas:last-child {
+    outline: 1px solid #222;
+    outline-offset: -1px;
+}
+
 .h5p-codequestion .page-canvas .console_wrapper {
     margin-top: 12px;
 }

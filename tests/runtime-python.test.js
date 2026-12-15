@@ -155,61 +155,114 @@ describe('PythonRuntime', () => {
   });
 
   it('precaches Pyodide packages and preloads the SDL runtime during idle time for miniworlds', () => {
-    const idleCallback = vi.fn();
-    window.requestIdleCallback = idleCallback;
-    const runtime = new PythonRuntime(vi.fn(), 'from miniworlds import World', { runner: 'pyodide' });
+    vi.useFakeTimers();
+    try {
+      const idleCallback = vi.fn();
+      window.requestIdleCallback = idleCallback;
+      const runtime = new PythonRuntime(vi.fn(), 'from miniworlds import World', { runner: 'pyodide' });
 
-    runtime.setup(createCodeContainer());
+      runtime.setup(createCodeContainer());
 
-    expect(precachePyodideAssetsMock).toHaveBeenCalledWith(runtime.options, ['miniworlds']);
-    expect(idleCallback).toHaveBeenCalledWith(expect.any(Function), { timeout: 2000 });
-    idleCallback.mock.calls[0][0]();
-    expect(runtime.runner.setup).toHaveBeenCalledTimes(1);
+      // Deferred past the initial editor paint: nothing is fetched synchronously.
+      expect(idleCallback).not.toHaveBeenCalled();
+      expect(precachePyodideAssetsMock).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1500);
+      expect(idleCallback).toHaveBeenCalledWith(expect.any(Function), { timeout: 10000 });
+      idleCallback.mock.calls[0][0]();
+      expect(precachePyodideAssetsMock).toHaveBeenCalledWith(runtime.options, ['miniworlds']);
+      expect(runtime.runner.setup).toHaveBeenCalledTimes(1);
+    }
+    finally {
+      vi.useRealTimers();
+    }
   });
 
   it('preloads configured miniworlds even when the initial code has no import', () => {
-    const idleCallback = vi.fn();
-    window.requestIdleCallback = idleCallback;
-    const runtime = new PythonRuntime(vi.fn(), 'print("Start")', {
-      runner: 'pyodide',
-      packages: ['miniworlds', 'numpy', 'pygame-ce'],
-    });
+    vi.useFakeTimers();
+    try {
+      const idleCallback = vi.fn();
+      window.requestIdleCallback = idleCallback;
+      const runtime = new PythonRuntime(vi.fn(), 'print("Start")', {
+        runner: 'pyodide',
+        packages: ['miniworlds', 'numpy', 'pygame-ce'],
+      });
 
-    runtime.setup(createCodeContainer());
+      runtime.setup(createCodeContainer());
 
-    expect(precachePyodideAssetsMock).toHaveBeenCalledWith(runtime.options, []);
-    expect(idleCallback).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(1500);
+      expect(idleCallback).toHaveBeenCalledTimes(1);
+      idleCallback.mock.calls[0][0]();
+      expect(precachePyodideAssetsMock).toHaveBeenCalledWith(runtime.options, []);
+      expect(runtime.runner.setup).toHaveBeenCalledTimes(1);
+    }
+    finally {
+      vi.useRealTimers();
+    }
   });
 
   it('precaches and preloads non-SDL Pyodide packages during idle time', () => {
-    const idleCallback = vi.fn();
-    window.requestIdleCallback = idleCallback;
-    const runtime = new PythonRuntime(vi.fn(), 'import numpy as np\nprint(np.arange(3))', {
-      runner: 'pyodide',
-      packages: ['numpy'],
-    });
+    vi.useFakeTimers();
+    try {
+      const idleCallback = vi.fn();
+      window.requestIdleCallback = idleCallback;
+      const runtime = new PythonRuntime(vi.fn(), 'import numpy as np\nprint(np.arange(3))', {
+        runner: 'pyodide',
+        packages: ['numpy'],
+      });
 
-    runtime.setup(createCodeContainer());
+      runtime.setup(createCodeContainer());
 
-    expect(precachePyodideAssetsMock).toHaveBeenCalledWith(runtime.options, ['numpy']);
-    expect(idleCallback).toHaveBeenCalledWith(expect.any(Function), { timeout: 2000 });
-    idleCallback.mock.calls[0][0]();
-    expect(runtime.runner.setup).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(1500);
+      expect(idleCallback).toHaveBeenCalledWith(expect.any(Function), { timeout: 10000 });
+      idleCallback.mock.calls[0][0]();
+      expect(precachePyodideAssetsMock).toHaveBeenCalledWith(runtime.options, ['numpy']);
+      expect(runtime.runner.setup).toHaveBeenCalledTimes(1);
+    }
+    finally {
+      vi.useRealTimers();
+    }
   });
 
   it('precaches core assets but does not fully preload Pyodide without libraries', () => {
-    const idleCallback = vi.fn();
-    window.requestIdleCallback = idleCallback;
-    const runtime = new PythonRuntime(vi.fn(), 'print("plain")', {
-      runner: 'pyodide',
-      packages: [],
-    });
+    vi.useFakeTimers();
+    try {
+      const idleCallback = vi.fn();
+      window.requestIdleCallback = idleCallback;
+      const runtime = new PythonRuntime(vi.fn(), 'print("plain")', {
+        runner: 'pyodide',
+        packages: [],
+      });
 
-    runtime.setup(createCodeContainer());
+      runtime.setup(createCodeContainer());
 
-    expect(precachePyodideAssetsMock).toHaveBeenCalledWith(runtime.options, []);
-    expect(idleCallback).not.toHaveBeenCalled();
-    expect(runtime.runner.setup).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1500);
+      expect(idleCallback).toHaveBeenCalledTimes(1);
+      idleCallback.mock.calls[0][0]();
+      expect(precachePyodideAssetsMock).toHaveBeenCalledWith(runtime.options, []);
+      expect(runtime.runner.setup).not.toHaveBeenCalled();
+    }
+    finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('falls back to a plain timeout when requestIdleCallback is unavailable', () => {
+    vi.useFakeTimers();
+    try {
+      window.requestIdleCallback = undefined;
+      const runtime = new PythonRuntime(vi.fn(), 'import numpy', { runner: 'pyodide', packages: ['numpy'] });
+
+      runtime.setup(createCodeContainer());
+
+      vi.advanceTimersByTime(1500);
+      expect(precachePyodideAssetsMock).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(2000);
+      expect(precachePyodideAssetsMock).toHaveBeenCalledWith(runtime.options, ['numpy']);
+      expect(runtime.runner.setup).toHaveBeenCalledTimes(1);
+    }
+    finally {
+      vi.useRealTimers();
+    }
   });
 
   it('does not precache for Skulpt runtimes', () => {

@@ -390,6 +390,7 @@ export default class SkulptRunner {
     const skulpt = this.getSkulpt();
 
     const turtleGraphics = (skulpt.TurtleGraphics ||= {});
+    canvasDiv.classList?.add('skulpt-turtle');
     turtleGraphics.target = canvasDiv.id;
     // Draw turtle commands synchronously instead of animating them frame by
     // frame. Animated drawing races with the image comparator's canvas
@@ -399,6 +400,7 @@ export default class SkulptRunner {
   }
 
   setupP5(canvasDiv) {
+    canvasDiv.classList?.remove('skulpt-turtle');
     const P5Runtime = window.p5;
     const skulpt = this.getSkulpt();
 

@@ -75,6 +75,11 @@ export default class PythonRuntime extends H5P.Runtime {
    * Starts Pyodide asset/package preloading while the learner reads the
    * exercise. SDL content additionally starts the full runner setup during idle
    * time because pygame/miniworlds initialization dominates first-run latency.
+   *
+   * Preloading is deferred until the editor has rendered and the main thread has
+   * been idle for a while: the pyodide core, wasm, stdlib and package wheels
+   * are several MB and must not sit on the critical path between page load and
+   * an interactive editor.
    * @returns {void}
    */
   schedulePyodidePreload() {
@@ -88,28 +93,31 @@ export default class PythonRuntime extends H5P.Runtime {
     this._pyodidePreloadScheduled = true;
     const packageHints = this.getPreloadPackageHints();
 
-    precachePyodideAssets(this.options, packageHints).catch(() => {
-      // The normal run path remains authoritative and reports real failures.
-    });
+    const deferUntilIdle = (fn) => {
+      window.setTimeout(() => {
+        if (typeof window?.requestIdleCallback === 'function') {
+          window.requestIdleCallback(fn, { timeout: 10000 });
+          return;
+        }
+        window.setTimeout(fn, 2000);
+      }, 1500);
+    };
 
-    if (!this.shouldPreloadPyodideRuntime(packageHints)) {
-      return;
-    }
+    deferUntilIdle(() => {
+      precachePyodideAssets(this.options, packageHints).catch(() => {
+        // The normal run path remains authoritative and reports real failures.
+      });
 
-    const preload = () => {
+      if (!this.shouldPreloadPyodideRuntime(packageHints)) {
+        return;
+      }
+
       this.getRunner().setup().catch((error) => {
         // The normal run path reports setup failures to the learner. A failed
         // speculative preload must not surface an error before they run code.
         logPythonDiagnostic(this.options, 'Unable to preload the Pyodide runtime', error);
       });
-    };
-
-    if (typeof window?.requestIdleCallback === 'function') {
-      window.requestIdleCallback(preload, { timeout: 2000 });
-      return;
-    }
-
-    window.setTimeout(preload, 200);
+    });
   }
 
   /**
