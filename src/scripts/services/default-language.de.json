@@ -7,7 +7,6 @@
     "pyodideRunner": "Pyodide-Laufzeit",
     "pythonInputPrompt": "Eingabe:",
     "pyodideLoading": "Pyodide wird geladen...",
-    "pyodidePackageUnavailable": "Das Python-Paket {package} konnte nicht geladen werden (HTTP {status}). Bitte informiere deine Lehrkraft. Dein Code hat diesen Fehler nicht verursacht.",
     "pyodideReady": "Pyodide bereit.",
     "pythonQuestionVersion": "PythonQuestion-Version: {version}",
     "miniworldsVersion": "Miniworlds-Version: {version}",

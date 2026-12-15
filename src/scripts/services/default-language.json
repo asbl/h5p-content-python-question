@@ -7,7 +7,6 @@
     "pyodideRunner": "Pyodide Runner",
     "pythonInputPrompt": "Input:",
     "pyodideLoading": "Loading Pyodide...",
-    "pyodidePackageUnavailable": "The Python package {package} could not be loaded (HTTP {status}). Please tell your instructor. Your code did not cause this error.",
     "pyodideReady": "Pyodide ready.",
     "pythonQuestionVersion": "PythonQuestion version: {version}",
     "miniworldsVersion": "Miniworlds version: {version}",

@@ -1,4 +1,3 @@
-import { diagnoseWheelError } from './pyodide-package-error';
 import { createPyodideWorker, getPyodideWorkerOptions, normalizePyodideWorkerFiles, takePreparedPyodideWorker } from './pyodide-worker-preload';
 
 /** One worker per execution: no learner globals, modules or files survive a run. */
@@ -65,12 +64,7 @@ export default class PyodideWorkerClient {
           }
         }
         if (data.type === 'success') finish(null, { stopped: false });
-        if (data.type === 'error') {
-          const error = new Error(data.message);
-          finish(data.installingPackages
-            ? await diagnoseWheelError(error, options.packages || [], options.packageUrls)
-            : error);
-        }
+        if (data.type === 'error') finish(new Error(data.message));
       };
       worker.postMessage({
         type: 'run',
