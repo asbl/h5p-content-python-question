@@ -5,7 +5,7 @@
 }
 
 canvas.pyodide-sdl-canvas:focus {
-    outline: 2px solid #1a73e8;
+    outline: 2px solid var(--lct-link);
     outline-offset: 2px;
 }
 
@@ -114,9 +114,9 @@ canvas.pyodide-sdl-canvas:focus {
 .h5p-codequestion .python-target-image {
     margin: 0 0 12px;
     padding: 8px;
-    border: 1px dashed #1a73d9;
+    border: 1px dashed var(--lct-link);
     border-radius: 8px;
-    background: #f8fafc;
+    background: var(--lct-surface-subtle);
     max-width: 480px;
 }
 
