@@ -461,7 +461,15 @@ export default class PyodideRunner {
         willCallOnSuccess: !this.hasBackgroundTask,
       });
 
-      if (this.hasBackgroundTask) {
+      // A game loop such as miniworlds' world.run() never ends on its own. Test
+      // runs must still be graded: give the picture a moment, then evaluate.
+      let gradeNow = false;
+      if (this.hasBackgroundTask && this.runtime?.type === 'Test runtime') {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        gradeNow = !this.stopped;
+      }
+
+      if (this.hasBackgroundTask && !gradeNow) {
         this.setCanvasLoading(false);
         // pygame.display.set_mode() ran during the Python code above, so the
         // canvas logical dimensions may have changed.  Schedule extra resyncs
