@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, vi } from 'vitest';
 import * as Blockly from 'blockly';
 import { pythonGenerator } from 'blockly/python';
+import { addExternalAssetIntegrity } from '@libcodetools/scripts/services/external-assets';
 
 const missingTranslation = (key, library = '') => `[Missing translation ${library}:${key}]`;
 
@@ -53,3 +54,14 @@ afterEach(() => {
   document.body.innerHTML = '';
   vi.unstubAllGlobals();
 });
+
+/**
+ * Registers a fake integrity value so tests can load scripts and stylesheets
+ * from test URLs. Real runtime URLs are covered by the generated registry.
+ * @param {string} url Test URL.
+ * @returns {string} The registered URL.
+ */
+export function registerTestAsset(url) {
+  addExternalAssetIntegrity({ [url]: `sha384-${btoa(url)}` });
+  return url;
+}

@@ -6,6 +6,7 @@ import {
   getPythonL10nValue,
 } from '../services/python-l10n';
 import { getImportedPythonModules, getImportedPythonPackages, PYTHON_MINIWORLDS_PACKAGES, PYTHON_WORKER_EXCLUDED_PACKAGES, stripPythonLiteralsAndComments } from '../services/python-package-utils';
+
 import { logPythonDiagnostic } from '../services/python-diagnostics';
 import { precachePyodideAssets } from './services/pyodide-runtime-service';
 import { preparePyodideWorker } from './services/pyodide-worker-preload';
@@ -98,20 +99,12 @@ export default class PythonRuntime extends H5P.Runtime {
     }
 
     const preload = () => {
-      if (this.runner instanceof PyodideWorkerRunner || this.shouldUseWorker()) {
-        this.getRunner().setup().catch((error) => {
-          // The normal run path reports setup failures to the learner. A failed
-          // speculative preload must not surface an error before they run code.
-          logPythonDiagnostic(this.options, 'Unable to preload the Pyodide runtime', error);
-        });
-        return;
-      }
-      // Canvas tasks must execute on the main thread (DOM access), but the
-      // pyodide core, wasm and wheels can still be warmed inside a worker so
-      // the editor is not blocked; the browser HTTP cache then makes the
-      // later main-thread setup much faster.
+      // Warm only packages the worker can actually install. The DOM runner
+      // stages the bundled Miniworlds wheel and owns the SDL event loop.
+      const packages = Array.isArray(this.options.packages) ? this.options.packages : [];
+      const safe = packages.filter((name) => !PYTHON_WORKER_EXCLUDED_PACKAGES.includes(String(name).trim()));
       try {
-        preparePyodideWorker(this.options);
+        preparePyodideWorker(safe.length === packages.length ? this.options : { ...this.options, packages: safe });
       }
       catch (error) {
         logPythonDiagnostic(this.options, 'Unable to preload the Pyodide runtime', error);
@@ -203,11 +196,15 @@ export default class PythonRuntime extends H5P.Runtime {
    * @returns {boolean} True when worker execution is enabled and supported.
    */
   shouldUseWorker() {
-    return this.options.isolatedExecution !== false
-      && typeof Worker !== 'undefined'
-      && !this.containsCanvasCode()
-      && ![...(this.options.packages || []), ...this.getPreloadPackageHints()].some((name) =>
-        PYTHON_WORKER_EXCLUDED_PACKAGES.includes(name));
+    if (this.options.isolatedExecution === false || typeof Worker === 'undefined') {
+      return false;
+    }
+    // OffscreenCanvas alone cannot bind Pyodide SDL or keep background
+    // animation tasks alive after runPythonAsync returns.
+    return !this.containsCanvasCode() && ![
+      ...(Array.isArray(this.options.packages) ? this.options.packages : []),
+      ...this.getPreloadPackageHints(),
+    ].some((name) => PYTHON_WORKER_EXCLUDED_PACKAGES.includes(String(name).trim()));
   }
 
   /**

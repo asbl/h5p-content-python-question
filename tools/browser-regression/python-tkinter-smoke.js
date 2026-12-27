@@ -349,7 +349,12 @@ async function main() {
         throw new Error('Unsupported blocking dialog did not report an error');
       }
       catch (error) {
-        if (!String(error).includes('blocking Tkinter dialogs')) throw error;
+        // The message is localized; the Python exception type is not.
+        // Accept any RuntimeError from the wait machinery, reject our own
+        // sentinel and unrelated failures.
+        const message = String(error);
+        if (message.includes('did not report an error')) throw error;
+        if (!message.includes('RuntimeError')) throw error;
       }
       finally {
         smoke.errors.length = 0;

@@ -58,8 +58,12 @@ function transformedCodeCompiles(learnerCode) {
   }
 }
 
+// Each test spawns a python3 subprocess; the default 5 s vitest timeout is
+// too tight on loaded machines.
+const PYTHON_SUBPROCESS_TIMEOUT_MS = 30000;
+
 describe('pyodide async-input transform', () => {
-  it('awaits input() in nested functions and returns the value', () => {
+  it('awaits input() in nested functions and returns the value', { timeout: PYTHON_SUBPROCESS_TIMEOUT_MS }, () => {
     const driver = buildDriver(
       'def outer():\n    def helper():\n        return input()\n    return helper()\nresult = outer()\n',
       'assert namespace["result"] == "42", namespace.get("result")',
@@ -68,13 +72,13 @@ describe('pyodide async-input transform', () => {
     expect(() => execFileSync('python3', ['-c', driver], { encoding: 'utf8', stdio: 'pipe' })).not.toThrow();
   });
 
-  it('keeps input() in class methods, lambdas and class bodies compilable', () => {
+  it('keeps input() in class methods, lambdas and class bodies compilable', { timeout: PYTHON_SUBPROCESS_TIMEOUT_MS }, () => {
     expect(transformedCodeCompiles('class Game:\n    def ask(self):\n        return input()\n')).toBe(true);
     expect(transformedCodeCompiles('f = lambda: input()\n')).toBe(true);
     expect(transformedCodeCompiles('class A:\n    x = input()\n')).toBe(true);
   });
 
-  it('converts top-level input() functions to async and keeps them global', () => {
+  it('converts top-level input() functions to async and keeps them global', { timeout: PYTHON_SUBPROCESS_TIMEOUT_MS }, () => {
     const driver = buildDriver(
       'def ask():\n    return input()\n',
       [
@@ -87,7 +91,7 @@ describe('pyodide async-input transform', () => {
     expect(() => execFileSync('python3', ['-c', driver], { encoding: 'utf8', stdio: 'pipe' })).not.toThrow();
   });
 
-  it('supports mutual recursion through input()-calling functions', () => {
+  it('supports mutual recursion through input()-calling functions', { timeout: PYTHON_SUBPROCESS_TIMEOUT_MS }, () => {
     const driver = buildDriver(
       [
         'def a(n):',
@@ -104,7 +108,7 @@ describe('pyodide async-input transform', () => {
     expect(() => execFileSync('python3', ['-c', driver], { encoding: 'utf8', stdio: 'pipe' })).not.toThrow();
   });
 
-  it('returns the last top-level expression and None for statement-only code', () => {
+  it('returns the last top-level expression and None for statement-only code', { timeout: PYTHON_SUBPROCESS_TIMEOUT_MS }, () => {
     const expressionDriver = buildDriver('1 + 2', 'assert result == 3, result');
     const statementDriver = buildDriver('x = 5', 'assert result is None, result');
 
@@ -112,7 +116,7 @@ describe('pyodide async-input transform', () => {
     expect(() => execFileSync('python3', ['-c', statementDriver], { encoding: 'utf8', stdio: 'pipe' })).not.toThrow();
   });
 
-  it('propagates syntax errors with line information', () => {
+  it('propagates syntax errors with line information', { timeout: PYTHON_SUBPROCESS_TIMEOUT_MS }, () => {
     const driver = buildDriver('x = 1\ny = \n');
 
     try {

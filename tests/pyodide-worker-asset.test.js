@@ -30,4 +30,12 @@ describe('pyodide worker asset', () => {
     expect(workerSource).toContain('const importScanCode = [...(data.files || []).map((file) => file.code), data.code].join(\'\\n\');');
     expect(workerSource).toContain('await pyodide.loadPackagesFromImports(importScanCode);');
   });
+
+  it('only fills missing DOM globals and provides an animation-frame fallback', () => {
+    expect(workerSource).toContain("if (typeof self.document === 'undefined') self.document = documentShim;");
+    expect(workerSource).toContain("if (typeof self.window === 'undefined') self.window = self;");
+    expect(workerSource).toContain("if (typeof self.requestAnimationFrame !== 'function') {");
+    expect(workerSource).toContain('self.__lastCanvas = data.canvas;');
+    expect(workerSource).toContain('? (self.__lastCanvas || attachedCanvases[0] || documentShim)');
+  });
 });

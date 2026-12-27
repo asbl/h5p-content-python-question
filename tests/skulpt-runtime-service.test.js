@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetScriptLoaderCache } from '@libcodetools/scripts/services/script-loader';
+import { registerTestAsset } from './setup.js';
 
 import {
   ALTERNATIVE_SKULPT_CDN_URL,
@@ -17,6 +18,8 @@ describe('Skulpt runtime service', () => {
     delete window.Sk;
     delete window.H5PIntegration;
     document.head.innerHTML = '';
+    registerTestAsset('https://static.example.com/skulpt/skulpt.min.js');
+    registerTestAsset('https://static.example.com/skulpt/skulpt-stdlib.js');
   });
 
   it('derives the stdlib file from a hosted Skulpt script URL', () => {

@@ -21,6 +21,27 @@ export default class PyodideWorkerRunner {
   async setup() {}
 
   /**
+   * Hands the main thread's transferred OffscreenCanvas to the worker so
+   * canvas code renders into the visible <canvas>.
+   * @param {OffscreenCanvas} canvas Transferred canvas control.
+   * @returns {void}
+   */
+  attachCanvas(canvas) {
+    this.client.attachCanvas(canvas);
+  }
+
+  /**
+   * Forwards a DOM input event into the worker.
+   * @param {string} eventType DOM event type.
+   * @param {object} props Event properties.
+   * @param {string} [target] 'canvas' or 'document'.
+   * @returns {void}
+   */
+  sendEvent(eventType, props = {}, target = 'document') {
+    this.client.sendEvent(eventType, props, target);
+  }
+
+  /**
    * Returns the non-entry project files that the worker must write into its
    * Python file system before the entry code runs, so multi-file projects and
    * pre/post code work in isolation too.

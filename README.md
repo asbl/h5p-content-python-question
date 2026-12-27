@@ -159,6 +159,16 @@ After production builds, run `npm run test:browser:isolated-execution` for a
 server-free Chromium smoke test covering input, timeout, responsiveness,
 cancellation, fresh state, function-test sequencing and the author's OOP check.
 
+For the browser smoke suite, install the matching Chromium build with
+`npx playwright install chromium --only-shell`. Build the production bundles
+and start the development server with the bundled `miniworlds-basic` example.
+Run `npm run test:browser:smoke` from this library. Set `H5P_BASE_URL` if
+the server uses a different address. The suite checks Miniworlds rendering
+across two runs, isolated execution, autocomplete, Ruff, Pyrefly, function tests,
+Tkinter and Parsons. It creates temporary copies of the example for editor checks.
+It needs network access to the configured runtime assets. The broader
+`npm run test:browser` suite also needs additional course content.
+
 ## Curated package sets
 
 **Pyodide Advanced Options → Package set** selects a curated set

@@ -189,6 +189,8 @@ describe('PythonRuntime', () => {
 
     expect(precachePyodideAssetsMock).toHaveBeenCalledWith(runtime.options, []);
     expect(idleCallback).toHaveBeenCalledTimes(1);
+    idleCallback.mock.calls[0][0]();
+    expect(preparePyodideWorkerMock).toHaveBeenCalledWith({ ...runtime.options, packages: ['numpy'] });
   });
 
   it('precaches and preloads non-SDL Pyodide packages during idle time', () => {
@@ -451,6 +453,35 @@ describe('PythonRuntime', () => {
       expect(runtime.shouldUseWorker()).toBe(false);
       runtime.options.packages = ['numpy'];
       runtime.code = 'import pygame';
+      expect(runtime.shouldUseWorker()).toBe(false);
+    }
+    finally { vi.unstubAllGlobals(); }
+  });
+
+  it('keeps SDL on the DOM runner even with OffscreenCanvas and mixed packages', () => {
+    vi.stubGlobal('Worker', class {});
+    vi.stubGlobal('OffscreenCanvas', class {});
+    try {
+      const runtime = new PythonRuntime(vi.fn(), 'print(1)', {
+        runner: 'pyodide', isolatedExecution: true, packages: ['numpy', 'sqlite3'],
+      });
+      expect(runtime.shouldUseWorker()).toBe(true);
+      runtime.options.packages.push('miniworlds', 'pygame-ce');
+      expect(runtime.shouldUseWorker()).toBe(false);
+      runtime.options.packages = [];
+      runtime.code = 'import pygame';
+      expect(runtime.shouldUseWorker()).toBe(false);
+    }
+    finally { vi.unstubAllGlobals(); }
+  });
+
+  it('does not use the worker bridge when OffscreenCanvas is unavailable', () => {
+    vi.stubGlobal('Worker', class {});
+    try {
+      const runtime = new PythonRuntime(vi.fn(), 'import miniworlds', {
+        runner: 'pyodide', isolatedExecution: true, packages: ['miniworlds', 'numpy'],
+      });
+      expect(typeof OffscreenCanvas).toBe('undefined');
       expect(runtime.shouldUseWorker()).toBe(false);
     }
     finally { vi.unstubAllGlobals(); }

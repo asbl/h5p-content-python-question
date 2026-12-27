@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetScriptLoaderCache } from '@libcodetools/scripts/services/script-loader';
+import { registerTestAsset } from './setup.js';
 
 import {
   clearPyodideExecutionLimit,
@@ -33,6 +34,8 @@ describe('Pyodide runtime service', () => {
     resetSharedPyodideRuntimeState();
     window.loadPyodide = undefined;
     delete window.H5PIntegration;
+    registerTestAsset('https://static.example.com/pyodide/pyodide.js');
+    registerTestAsset('https://cdn.example.com/pyodide/pyodide.js');
   });
 
   it('routes output and input through the active runtime handlers', async () => {

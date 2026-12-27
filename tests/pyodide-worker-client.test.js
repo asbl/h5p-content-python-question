@@ -125,4 +125,50 @@ describe('Pyodide worker transport', () => {
     await workers[0].send({ type: 'success' });
     await expect(run).resolves.toEqual({ stopped: false });
   });
+
+  it('attaches a queued OffscreenCanvas before the run message and never reuses it', async () => {
+    const client = new PyodideWorkerClient();
+    const canvas = { mark: 'transferred control' };
+    client.attachCanvas(canvas);
+    const first = client.run('print(1)');
+    expect(workers[0].postMessage).toHaveBeenCalledWith({ type: 'attachCanvas', canvas }, [canvas]);
+    expect(workers[0].postMessage).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'run' }));
+    client.stop();
+    await expect(first).resolves.toEqual({ stopped: true });
+    const next = client.run('print(2)');
+    expect(workers[1].postMessage.mock.calls.some((call) => call[0]?.type === 'attachCanvas')).toBe(false);
+    await workers[1].send({ type: 'success' });
+    await next;
+  });
+
+  it('terminates a worker whose canvas handover fails instead of hanging', async () => {
+    vi.stubGlobal('Worker', class {
+      constructor() {
+        this.postMessage = vi.fn(() => { throw new Error('detached canvas'); });
+        this.terminate = vi.fn();
+        workers.push(this);
+      }
+    });
+    const client = new PyodideWorkerClient();
+    client.attachCanvas({});
+    await expect(client.run('print(1)')).rejects.toThrow('detached canvas');
+    expect(workers[0].terminate).toHaveBeenCalledOnce();
+    expect(URL.revokeObjectURL).toHaveBeenCalled();
+    expect(client.worker).toBeNull();
+    expect(client.pendingCanvas).toBeNull();
+  });
+
+  it('forwards canvas events to the worker and ignores failures', async () => {
+    const client = new PyodideWorkerClient();
+    const run = client.run('print(1)');
+    client.sendEvent('click', { clientX: 3 }, 'canvas');
+    expect(workers[0].postMessage).toHaveBeenCalledWith({
+      type: 'event', eventType: 'click', props: { clientX: 3 }, target: 'canvas',
+    });
+    workers[0].postMessage.mockImplementationOnce(() => { throw new Error('terminating'); });
+    expect(() => client.sendEvent('keydown', { key: 'a' }, 'canvas')).not.toThrow();
+    await workers[0].send({ type: 'success' });
+    await run;
+    expect(() => client.sendEvent('click', {})).not.toThrow();
+  });
 });

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetScriptLoaderCache } from '@libcodetools/scripts/services/script-loader';
+import { registerTestAsset } from './setup.js';
 
 import {
   ensureP5Script,
@@ -13,6 +14,7 @@ describe('p5 runtime service', () => {
     delete window.p5;
     delete window.H5PIntegration;
     document.head.innerHTML = '';
+    registerTestAsset('https://static.example.com/p5/p5.min.js');
   });
 
   it('loads the hosted p5 URL first when provided', async () => {

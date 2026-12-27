@@ -23,6 +23,52 @@
   const MICROPIP_OWNED_PACKAGES = ['guizero', 'miniworlds', 'miniworlds-data', 'miniworlds-robot', 'miniworlds-turtle', 'tkinter-web-backend'];
   // Same layout as pyodide-source-service.js, without a per-container segment.
   const PROJECT_SRC_DIR = '/tmp/h5p_project/src';
+
+  // --- OffscreenCanvas bridge -------------------------------------------------
+  // Canvas code (pygame/miniworlds, p5) expects a DOM. Inside the worker we shim
+  // just enough of it: canvases created here are OffscreenCanvas placeholders
+  // that the main thread replaces with the transferred control of a real
+  // <canvas>. Input events arrive via postMessage and are dispatched on the shim.
+  const attachedCanvases = [];
+  const canvasShim = () => {
+    const attached = attachedCanvases.shift();
+    if (attached) {
+      self.__lastCanvas = attached;
+      return attached;
+    }
+    if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(300, 150);
+    return { width: 300, height: 150, getContext: () => null, style: {}, addEventListener: () => {}, removeEventListener: () => {} };
+  };
+  const documentShim = new EventTarget();
+  documentShim.createElement = (tag) => {
+    if (String(tag).toLowerCase() === 'canvas') {
+      const canvas = canvasShim();
+      canvas.__isCanvas = true;
+      self.__lastCanvas = canvas;
+      return canvas;
+    }
+    return { style: {}, appendChild: () => {}, addEventListener: () => {}, removeEventListener: () => {}, setAttribute: () => {} };
+  };
+  documentShim.createElementNS = documentShim.createElement;
+  documentShim.getElementById = () => null;
+  documentShim.querySelector = () => null;
+  documentShim.body = new EventTarget();
+  documentShim.body.appendChild = () => {};
+  documentShim.body.style = {};
+  documentShim.addEventListener = documentShim.addEventListener.bind(documentShim);
+  // Console workers must retain their native environment.
+  const installCanvasGlobals = () => {
+    if (typeof self.document === 'undefined') self.document = documentShim;
+    if (typeof self.window === 'undefined') self.window = self;
+    if (typeof self.navigator === 'undefined') self.navigator = { userAgent: 'h5p-worker' };
+    // SDL's animation loop calls requestAnimationFrame through `window`, which is
+    // the worker scope here; workers do not always expose it.
+    if (typeof self.requestAnimationFrame !== 'function') {
+      self.requestAnimationFrame = (callback) => setTimeout(() => callback(Date.now()), 16);
+      self.cancelAnimationFrame = (handle) => clearTimeout(handle);
+    }
+  };
+
   const initialize = (data) => {
     if (initialization) return initialization;
     initialization = (async () => {
@@ -73,6 +119,29 @@ del _h5p_sys
     return initialization;
   };
   self.onmessage = async ({ data }) => {
+    if (data.type === 'attachCanvas') {
+      if (data.canvas) {
+        installCanvasGlobals();
+        attachedCanvases.push(data.canvas);
+        self.__lastCanvas = data.canvas;
+      }
+      return;
+    }
+    if (data.type === 'event') {
+      try {
+        const event = new Event(data.eventType, { bubbles: true, cancelable: true });
+        Object.entries(data.props || {}).forEach(([name, value]) => {
+          try { event[name] = value; }
+          catch (_) { /* read-only Event property */ }
+        });
+        const target = data.target === 'canvas'
+          ? (self.__lastCanvas || attachedCanvases[0] || documentShim)
+          : documentShim;
+        target.dispatchEvent(event);
+      }
+      catch (_) { /* input forwarding is best effort */ }
+      return;
+    }
     if (data.type === 'input') {
       const pending = inputs.get(data.id);
       if (pending) {

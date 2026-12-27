@@ -213,6 +213,11 @@ export function createTkinterOpenPort(container, waitRegistry, ports = new Set()
     const iframe = document.createElement('iframe');
     iframe.className = TKINTER_FRAME_CLASS;
     iframe.setAttribute('title', 'Tkinter');
+    // Sandbox without allow-same-origin: the srcdoc client page gets an
+    // opaque origin and cannot reach the Moodle DOM or session tokens.
+    // Communication runs through transferred MessagePorts, which are not
+    // origin-bound, so the bridge keeps working.
+    iframe.setAttribute('sandbox', 'allow-scripts');
     iframe.setAttribute('srcdoc', String(html || ''));
     iframe.style.width = '100%';
     iframe.style.height = `${TKINTER_FRAME_DEFAULT_HEIGHT}px`;
